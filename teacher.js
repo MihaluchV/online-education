@@ -248,7 +248,7 @@ function cabinet(uid,prof){
       tout.textContent='';if(r.fatal)return tout.append(el('div',{class:'banner rt',style:'margin:0'},'Не вдалося запустити Python: '+r.fatal));
       if(fill){let n=0;r.results.forEach((x,k)=>{if(!x.err&&!x.need){T[k].o=tNorm(x.out);n++}});drawT();chg();
         tout.append(el('div',{class:'banner ok',style:'margin:0'},'Очікуваний вивід заповнено з еталону для '+n+' з '+T.length+' тестів.'+(n<T.length?' Для решти еталон завершився з помилкою або чекав більше введення.':'')))}
-      else tout.append(el('div',{class:'banner '+(tPassed(r)===T.length?'ok':'rt'),style:'margin:0 0 8px'},'Еталон проходить '+tPassed(r)+' з '+T.length+' тестів.'),testView(T,r.results,true))};
+      else{const z=tScore(r,T,tmo.value);tout.append(el('div',{class:'banner '+(z.p===z.n?'ok':'rt'),style:'margin:0 0 8px'},(z.u==='рядків'?'Еталон: збіглося '+z.p+' з '+z.n+' рядків.':'Еталон проходить '+z.p+' з '+z.n+' тестів.')),testView(T,r.results,true))}};
     tbx.append(el('b',{},'🧪 Автоперевірка тестами'),tnote,tlst,el('div',{class:'row'},el('button',{class:'g',onclick:()=>{TS.push({i:'',o:'',h:false});drawT()}},'＋ Додати тест')),
       el('label',{style:'display:grid;gap:4px'},el('span',{class:'mu'},'Як порівнювати вивід'),tmo),el('div',{style:'display:flex;gap:8px;align-items:center'},el('span',{class:'mu'},'Час на один тест:'),tli,el('span',{class:'mu'},'с')),
       el('details',{},el('summary',{},'Еталонний розв’язок: перевірити тести або заповнити очікуваний вивід'),el('div',{style:'display:grid;gap:8px;margin-top:8px'},rsol,
@@ -434,8 +434,8 @@ function cabinet(uid,prof){
     if(!mEng)mEng=testEngine();const r=await runTests({eng:mEng,files:{...(modal._F||{})},libs:pyLibs(t),main:'main.py',tests:TT,mode:t.tmode||'exact',limit:t.tlim||5,onStatus:m=>{ln.textContent='⏳ '+m},onProgress:(a,b)=>{ln.textContent='🧪 Перевірено тестів: '+a+' з '+b+'…'}});
     if(open!==id||modal._tr!==box)return;box.textContent='';
     if(r.fatal)return box.append(el('div',{class:'banner rt',style:'margin:0'},'Не вдалося запустити Python: '+r.fatal));
-    const p=tPassed(r);box.append(el('div',{class:'banner '+(p===TT.length?'ok':'rt'),style:'margin:0 0 8px'},'🧪 Пройдено тестів: '+p+' з '+TT.length),testView(TT,r.results,true));
-    wk(id).update({ts:{p,n:TT.length,at:Date.now(),t:true}}).catch(()=>{})};
+    const{p,n,u}=tScore(r,TT,t.tmode);box.append(el('div',{class:'banner '+(p===n?'ok':'rt'),style:'margin:0 0 8px'},(u==='рядків'?'🧪 Збіглося рядків: ':'🧪 Пройдено тестів: ')+p+' з '+n),testView(TT,r.results,true));
+    wk(id).update({ts:{p,n,at:Date.now(),t:true}}).catch(()=>{})};
   const mWeb=async()=>{const t=T(),C=clist(t),id=open,box=modal._wr;if(!C.length||!box)return;box.style.display='';box.textContent='';box.append(el('div',{class:'mu'},'☑ Перевіряю сторінку…'));
     const res=await webCheck({...(modal._F||{})},C);if(open!==id||modal._wr!==box)return;box.textContent='';const p=cPassed(res);
     box.append(el('div',{class:'banner '+(p===C.length?'ok':'rt'),style:'margin:0 0 8px'},'☑ Виконано вимог: '+p+' з '+C.length),cView(C,res));
@@ -449,7 +449,7 @@ function cabinet(uid,prof){
         if(!F)F=filesOf(data[i]||{},mf);let p;
         if(web)p=cPassed(await webCheck(F,TT));
         let NN=TT.length;
-        if(web)NN=TT.length;else{const TV=tTests(t,vOf(i));NN=TV.length;if(!NN)continue;const r=await runTests({eng,files:F,libs:pyLibs(t),main:'main.py',tests:TV,mode:t.tmode||'exact',limit:t.tlim||5});if(r.fatal){fatal=r.fatal;break}p=tPassed(r)}
+        if(web)NN=TT.length;else{const TV=tTests(t,vOf(i));NN=TV.length;if(!NN)continue;const r=await runTests({eng,files:F,libs:pyLibs(t),main:'main.py',tests:TV,mode:t.tmode||'exact',limit:t.tlim||5});if(r.fatal){fatal=r.fatal;break}const z=tScore(r,TV,t.tmode);p=z.p;NN=z.n}
         if(p===NN)okAll++;
         await db.ref('works/'+s0+'/'+i+'/'+(web?'ws':'ts')).set({p,n:NN,at:Date.now(),t:true}).catch(()=>{})}}
     finally{if(eng)eng.dispose();bRun=false;lab()}

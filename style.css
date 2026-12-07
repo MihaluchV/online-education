@@ -190,3 +190,4 @@ input.ttl{font-size:19px;font-weight:600;padding:10px 12px}
 .tpc{display:grid;gap:4px;min-width:0;align-content:start}.tpc>.vbar{padding:10px 0 2px}.tpc>.tctl{padding:0!important}.tpc>.grid{padding:8px 0 0}
 .tpc>.empty,.tpc>.absent{padding:4px 2px!important}
 @media(max-width:1100px){.tpr{order:-1}}
+.tll{display:grid;gap:1px}.tll>div{white-space:pre-wrap;padding:1px 4px;border-radius:4px}.tll>.ok{background:rgba(34,197,94,.12)}.tll>.bad{background:rgba(239,68,68,.14)}

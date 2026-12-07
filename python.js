@@ -44,7 +44,12 @@ function mkPy(o){
 const tlist=t=>t&&t.tests?Object.values(t.tests).filter(x=>x&&(String(x.i||'').trim()||String(x.o||'').trim())).map(x=>({i:String(x.i||''),o:String(x.o||''),h:!!x.h})):[];
 const tInputs=s=>{const a=String(s||'').replace(/\r\n?/g,'\n').split('\n');while(a.length&&a[a.length-1]==='')a.pop();return a};
 const tNorm=s=>String(s==null?'':s).replace(/\r\n?/g,'\n').split('\n').map(l=>l.replace(/[ \t]+$/,'')).join('\n').replace(/^\n+|\n+$/g,'');
-const TMODES={exact:'Точний збіг (пробіли в кінці рядків і порожні рядки на початку/в кінці не враховуються)',words:'Збіг слів (пробіли й переноси рядків не важливі)',has:'Вивід містить очікуване (можна друкувати й інший текст)'};
+const TMODES={lines:'Порядкове порівняння: кожен рядок зараховується окремо (частковий результат; пропущений рядок не зсуває решту)',exact:'Точний збіг (пробіли в кінці рядків і порожні рядки на початку/в кінці не враховуються)',words:'Збіг слів (пробіли й переноси рядків не важливі)',has:'Вивід містить очікуване (можна друкувати й інший текст)'};
+/* порядкове порівняння: найдовша спільна підпослідовність рядків (без порожніх); повертає, які очікувані рядки знайдено по порядку */
+const tLines=(got,exp)=>{const G=tNorm(got).split('\n').map(l=>l.trim()).filter(Boolean),E=tNorm(exp).split('\n').map(l=>l.trim()).filter(Boolean),n=G.length,m=E.length;
+  const L=Array.from({length:n+1},()=>new Uint16Array(m+1));for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=G[i]===E[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const hit=new Array(m).fill(false);let i=0,j=0;while(i<n&&j<m){if(G[i]===E[j]){hit[j]=true;i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  return{hit,lines:E,m:hit.filter(Boolean).length,t:m}};
 const tSame=(got,exp,mode)=>{const g=tNorm(got),e=tNorm(exp);if(mode==='has')return g.includes(e);if(mode==='words'){const w=x=>x.split(/\s+/).filter(Boolean).join(' ');return w(g)===w(e)}return g===e};
 /* окремий «рушій» для тестів, який можна використати для кількох програм поспіль (Python завантажується один раз) */
 function testEngine(){let f=null;const e=(window.__PYENG||pyEngine)(m=>{if(f)f(m)},null);return{post:m=>e.post(m),kill:()=>e.kill(),dispose:()=>e.dispose(),set:x=>{f=x}}}
@@ -55,17 +60,21 @@ function runTests(o){return new Promise(done=>{
     if(m.t==='fatal'){fin({fatal:m.m,results:R});return}
     if(m.t!=='result'||m.id!==id)return;clearTimeout(tm);first=false;
     const t=T[i],need=m.need!==null&&m.need!==undefined;
-    R.push({ok:!m.err&&!need&&tSame(m.out,t.o,o.mode),out:String(m.out||'').slice(0,4000),err:!!m.err,need});i++;if(o.onProgress)o.onProgress(i,T.length);step()});
+    if(o.mode==='lines'){const z=tLines(m.out,t.o);R.push({ok:z.m===z.t&&!m.err&&!need,lm:z.hit,ll:z.lines,lp:z.m,lt:z.t,out:String(m.out||'').slice(0,4000),err:!!m.err,need})}
+    else R.push({ok:!m.err&&!need&&tSame(m.out,t.o,o.mode),out:String(m.out||'').slice(0,4000),err:!!m.err,need});i++;if(o.onProgress)o.onProgress(i,T.length);step()});
   const step=()=>{if(i>=T.length)return fin({results:R});id++;const lim=Math.max(1,Math.min(30,+o.limit||5));
     tm=setTimeout(()=>{R.push({ok:false,out:'',err:true,slow:true});i++;eng.kill();first=true;if(o.onProgress)o.onProgress(i,T.length);step()},(first?150:lim+20)*1000);
     eng.post({k:'run',id,files:JSON.parse(JSON.stringify(o.files||{})),inputs:tInputs(T[i].i),seed:12345,libs:o.libs||[],main:o.main||'main.py',limit:lim,tk:false,q:true})};
   step()})}
 const tPassed=r=>(r&&r.results||[]).filter(x=>x.ok).length;
+/* підсумок: у порядковому режимі — у рядках, інакше — у тестах */
+const tScore=(r,T,mode)=>{const R=(r&&r.results)||[];if(mode==='lines'){let p=0,n=0;T.forEach((t,k)=>{const x=R[k];const tt=x&&x.lt!=null?x.lt:tNorm(t.o).split('\n').filter(l=>l.trim()).length;n+=tt;p+=x&&x.lp||0});return{p,n,u:'рядків'}}return{p:tPassed(r),n:T.length,u:'тестів'}};
 /* показ результатів: учень не бачить даних прихованих тестів, вчитель (all=true) бачить усе */
 function testView(T,res,all){
   return el('div',{class:'tst'},T.map((t,k)=>{const r=res[k]||{},hid=t.h&&!all;
+    const part=r.lt!=null&&!r.ok?' — збіглося рядків: '+r.lp+' з '+r.lt:'';
     const why=r.ok?'':r.slow?'програма виконувалася задовго':r.need?'програма чекала більше введення, ніж є в тесті':r.err?'помилка під час виконання':'вивід не збігається з очікуваним';
-    const d=el('details',{class:'tsi '+(r.ok?'ok':'bad')},el('summary',{},(r.ok?'✅':r.slow?'⏱':'❌')+' Тест '+(k+1)+(t.h?' (прихований)':'')+(why?' — '+why:'')),
+    const d=el('details',{class:'tsi '+(r.ok?'ok':'bad')},el('summary',{},(r.ok?'✅':r.slow?'⏱':r.lp?'🟡':'❌')+' Тест '+(k+1)+(t.h?' (прихований)':'')+(part||(why?' — '+why:''))+(part&&(r.err||r.need||r.slow)?' ('+why+')':'')),
       hid?el('div',{class:'mu'},'Дані прихованого тесту не показуються. Перевірте програму на інших значеннях.'):
-        el('div',{class:'tsg'},el('div',{},el('b',{},'Вхідні дані'),el('pre',{},t.i||'(немає)')),el('div',{},el('b',{},'Очікуваний вивід'),el('pre',{},t.o)),el('div',{},el('b',{},'Вивід програми'),el('pre',{},r.out||''))));
+        el('div',{class:'tsg'},el('div',{},el('b',{},'Вхідні дані'),el('pre',{},t.i||'(немає)')),el('div',{},el('b',{},'Очікуваний вивід'),r.lm?el('pre',{class:'tll'},r.ll.map((l,q)=>el('div',{class:r.lm[q]?'ok':'bad'},(r.lm[q]?'✅ ':'❌ ')+l))):el('pre',{},t.o)),el('div',{},el('b',{},'Вивід програми'),el('pre',{},r.out||''))));
     if(!r.ok&&!hid)d.open=true;return d}))}

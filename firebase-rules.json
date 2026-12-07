@@ -221,34 +221,11 @@
           "log": {
             "$s": {
               "$k": {
-                ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && ($s === root.child('collab/rooms/'+$r+'/active/sid').val() || $s === root.child('collab/rooms/'+$r+'/active/groups/s/'+root.child('collab/rooms/'+$r+'/ga/'+auth.uid).val()+'/sid').val()) && (root.child('collab/rooms/'+$r+'/perm/u/'+auth.uid).val() === true || (root.child('collab/rooms/'+$r+'/perm/all').val() === true && root.child('collab/rooms/'+$r+'/perm/u/'+auth.uid).val() !== false))",
+                ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && $s === root.child('collab/rooms/'+$r+'/active/sid').val() && (root.child('collab/rooms/'+$r+'/perm/u/'+auth.uid).val() === true || (root.child('collab/rooms/'+$r+'/perm/all').val() === true && root.child('collab/rooms/'+$r+'/perm/u/'+auth.uid).val() !== false))",
                 ".validate": "newData.hasChildren(['u','t0','e']) && newData.child('e').isString() && newData.child('e').val().length <= 200000"
               }
             }
-          },
-          "hands": {
-            "$u": {
-              ".write": "auth != null && auth.uid === $u",
-              ".validate": "newData.isNumber()"
-            }
-          },
-          "ga": {
-            "$u": {
-              ".validate": "newData.isString() && newData.val().matches(/^g[1-6]$/)"
-            }
           }
-        }
-      }
-    },
-    "hub": {
-      "owner": {
-        ".read": "auth != null",
-        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && !data.exists() && newData.val() === auth.uid"
-      },
-      "gh": {
-        "$uid": {
-          ".read": "auth != null && auth.uid === $uid && root.child('hub').child('owner').val() === auth.uid",
-          ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && root.child('hub').child('owner').val() === auth.uid"
         }
       }
     }

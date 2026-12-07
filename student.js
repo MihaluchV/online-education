@@ -74,8 +74,8 @@ function student(o,t,fn,ln,cid,cname,ttype,gui){
     tRun=false;tb.disabled=false;tres.textContent='';
     const x=el('button',{class:'g',style:'float:right;padding:2px 8px',title:'Сховати результати',onclick:()=>{tres.style.display='none'}},'✕');
     if(r.fatal){tres.append(x,el('div',{class:'banner rt',style:'margin:0'},'Не вдалося запустити Python для перевірки: '+r.fatal));return}
-    const p=tPassed(r),n=T.length;
-    tres.append(x,el('div',{class:'banner '+(p===n?'ok':'rt'),style:'margin:0 0 8px'},(p===n?'✅ Усі тести пройдено: ':'🧪 Пройдено тестів: ')+p+' з '+n+(auto?' (перевірка під час здачі)':'')),testView(T,r.results,false));
+    const{p,n,u}=tScore(r,T,tk.tmode);
+    tres.append(x,el('div',{class:'banner '+(p===n?'ok':'rt'),style:'margin:0 0 8px'},(p===n?(u==='рядків'?'✅ Усі рядки збігаються: ':'✅ Усі тести пройдено: '):(u==='рядків'?'🧪 Збіглося рядків: ':'🧪 Пройдено тестів: '))+p+' з '+n+(auto?' (перевірка під час здачі)':'')),testView(T,r.results,false));
     ref.update({ts:{p,n,at:Date.now(),a:!!auto}}).catch(()=>{})};
   const ed=mkEditor(true,()=>runManual());
   const hb=el('button',{class:'g',onclick:()=>ref.update({help:W.help?null:firebase.database.ServerValue.TIMESTAMP})},'✋ Потрібна допомога');
