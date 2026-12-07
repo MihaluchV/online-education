@@ -191,3 +191,13 @@ input.ttl{font-size:19px;font-weight:600;padding:10px 12px}
 .tpc>.empty,.tpc>.absent{padding:4px 2px!important}
 @media(max-width:1100px){.tpr{order:-1}}
 .tll{display:grid;gap:1px}.tll>div{white-space:pre-wrap;padding:1px 4px;border-radius:4px}.tll>.ok{background:rgba(34,197,94,.12)}.tll>.bad{background:rgba(239,68,68,.14)}
+/* ===== вміст панелей не виходить за межі блоку за будь-якого масштабу ===== */
+.tpl{grid-template-columns:minmax(0,1fr);container-type:inline-size;overflow-wrap:anywhere}
+.tpl div,.tpl label,.tpl details,.tpl summary,.tpl span,.tpl b,.tpl table,.agrp,.agrp *,.stc,.rgr,.rgr *,.trow,.trow *{min-width:0}
+.tpl select,.tpl input,.tpl textarea,.modal select,.modal input:not([type=checkbox]):not([type=radio]):not([type=range]),.modal textarea{max-width:100%!important;min-width:0}
+.tpl select{width:100%}.tpl .row>select,.tpl .trow select,.tpl .tsg select{width:auto}
+.tsg{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.rrow{grid-template-columns:minmax(0,1fr) 80px auto auto auto}
+@container (max-width:560px){.rrow{grid-template-columns:minmax(0,1fr) 72px auto}.rrow>label{grid-column:1/2}}
+@container (max-width:420px){.tpl .row>*{flex:1 1 100%}.imed{align-items:flex-start}}
+.tpl .mu,.agrp,.stc{overflow-wrap:anywhere}
