@@ -201,3 +201,4 @@ input.ttl{font-size:19px;font-weight:600;padding:10px 12px}
 @container (max-width:560px){.rrow{grid-template-columns:minmax(0,1fr) 72px auto}.rrow>label{grid-column:1/2}}
 @container (max-width:420px){.tpl .row>*{flex:1 1 100%}.imed{align-items:flex-start}}
 .tpl .mu,.agrp,.stc{overflow-wrap:anywhere}
+.dot.w{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.25)}

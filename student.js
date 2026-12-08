@@ -34,11 +34,15 @@ function homeS(){
     const R=rosterOf();if(!R)return alert('Для цього класу вчитель ще не створив список учнів. Зверніться до вчителя.');
     const r=R[who.value];if(!r)return alert('Оберіть себе зі списку класу');const F1=r.fn,L1=r.ln;
     let w;try{if(!AU.currentUser)await AU.signInAnonymously();MYUID=AU.currentUser.uid;w=await db.ref('works/'+T.t+'/'+slug(F1+' '+L1)).once('value')}
-    catch(e){return alert(e.code==='auth/operation-not-allowed'||e.code==='auth/admin-restricted-operation'?'Вхід для учнів не налаштовано: у Firebase увімкніть Authentication → Sign-in method → Anonymous.':'Не вдалося підключитись. Можливо, цей учень зараз працює на іншому пристрої: закрийте там вкладку або зверніться до вчителя.')}
+    catch(e){return alert(e.code==='auth/operation-not-allowed'||e.code==='auth/admin-restricted-operation'?'Вхід для учнів не налаштовано: у Firebase увімкніть Authentication → Sign-in method → Anonymous.':/permission/i.test(String(e.code||e.message||''))?'Ця робота зараз відкрита в іншому браузері або на іншому пристрої (наприклад, у вбудованому браузері Viber чи на комп’ютері).\n\nЩо зробити:\n• закрийте її там кнопкою «Вийти»;\n• або зачекайте 2 хвилини після того, як закрили там сторінку чи застосунок;\n• або попросіть вчителя натиснути «🔌 Скинути підключення».':'Не вдалося з’єднатися із сервером. Перевірте інтернет і спробуйте ще раз.')}
     if(T.task.status==='finished'&&!w.exists())return alert('Це завдання вже завершено вчителем');
     if(T.task.endsAt&&!w.exists()){const o=(await db.ref('.info/serverTimeOffset').once('value')).val()||0;if(Date.now()+o>=T.task.endsAt)return alert('Час виконання цього завдання вже вийшов')}
     const X=T;off();student(X.o,X.t,F1,L1,cid,(CM[cid]||{}).name||'',X.task.ttype||'web',!!X.task.pyk)};
-  $app.append(el('div',{class:'box'},el('h2',{style:'margin:0'},'💻 Клас-код'),code,info,sel,who,note,el('button',{onclick:go},'Підключитися'),
+  /* вбудовані браузери месенджерів і соцмереж: сторінка там «засинає» й губить вхід — радимо відкрити у звичайному браузері */
+  const IAB=(()=>{const u=navigator.userAgent||'';const m=[['Viber',/Viber/i],['Telegram',/Telegram/i],['Instagram',/Instagram/i],['Facebook',/FBAN|FBAV|FB_IAB/i],['TikTok',/musical_ly|BytedanceWebview|TikTok/i],['Messenger',/Messenger/i],['LINE',/\bLine\//]].find(x=>x[1].test(u));return m?m[0]:''})();
+  const iab=IAB?el('div',{class:'banner rt',style:'margin:0'},'⚠ Сторінку відкрито у вбудованому браузері '+IAB+'. Робота тут може перериватися, а потім не пускати з іншого браузера. Відкрийте посилання в Safari чи Chrome: меню «⋯» або «⋮» → «Відкрити в браузері». ',
+    el('button',{class:'g',style:'margin-top:6px',onclick:e=>{const u=location.href;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{e.target.textContent='✓ Посилання скопійовано'},()=>prompt('Скопіюйте посилання:',u))}},'📋 Скопіювати посилання')):'';
+  $app.append(el('div',{class:'box'},el('h2',{style:'margin:0'},'💻 Клас-код'),iab,code,info,sel,who,note,el('button',{onclick:go},'Підключитися'),
     el('div',{class:'mu'},'Оберіть себе зі списку: ваша робота збережеться й відновиться після перезавантаження.')))}
 
 /* ---------------- УЧЕНЬ: робота ---------------- */
@@ -162,14 +166,14 @@ function student(o,t,fn,ln,cid,cname,ttype,gui){
     if(loaded&&act&&tk.tplOn&&!ini&&F[MAIN]===''){ini=true;F[MAIN]=tk.tplCode||(PY?PYTPL:TPLDOC);ed.sync(MAIN,F[MAIN]);dirty.add(MAIN);const u=pay(false);u.ini=true;ref.update(u);refresh()}
     drawF()};
   const GONE='Вашу роботу видалено вчителем, або завдання задано заново. Сеанс завершено — за потреби підключіться знову за актуальним кодом.';
-  const onVal=s=>{const v=s.val();if(v)had=true;else if(had)return bye(GONE);W=v||{};if(W.ini)ini=true;aw=Math.max(aw,W.aw||0);am=Math.max(am,W.am||0);psC=Math.max(psC,W.pc||0);psZ=Math.max(psZ,W.pz||0);psN=Math.max(psN,Object.keys(W.pl||{}).length);st=W.st||'work';chat.update(W);bdg();paint()};
+  const onVal=s=>{const v=s.val();if(v)had=true;else if(had)return bye(GONE);if(v&&loaded&&MYUID&&v.u!==MYUID)return bye(DUP);W=v||{};if(W.ini)ini=true;aw=Math.max(aw,W.aw||0);am=Math.max(am,W.am||0);psC=Math.max(psC,W.pc||0);psZ=Math.max(psZ,W.pz||0);psN=Math.max(psN,Object.keys(W.pl||{}).length);st=W.st||'work';chat.update(W);bdg();paint()};
   const onIm=s=>{IMG=s.val()||null;paint()};
   const onTask=s=>{tk=s.val();if(tk&&(tk.ttype||'web')!==(PY?'py':'web'))return bye('Тип завдання змінено вчителем. Підключіться знову.');if(tk&&PY&&!!tk.pyk!==GUI)return bye('Налаштування завдання змінено вчителем. Підключіться знову.');if(tk&&tk.cls&&tk.cls!==cid)return bye('Клас завдання змінено вчителем. Підключіться знову.');if(tk){const g=tk.gen||0;if(gen0===undefined)gen0=g;else if(g!==gen0)return bye(GONE)}paint()};
   const submit=()=>{if(!tk||tk.status!=='active'||isExp())return;
     if(st==='submitted'){if(confirm('Скасувати здачу й продовжити роботу?'))ref.update({st:'work',auto:null});return}
     if(st==='checked'||!confirm('Здати роботу вчителю? Після здачі редагування буде заблоковано.'))return;
     clearTimeout(timer);refresh();ref.update({...pay(true),st:'submitted',sub:Date.now(),auto:null});hput({e:'sub'});if(tAvail())doTests(true);if(wAvail())doWeb(true)};
-  const leave=()=>{unwatch();if(py)py.dispose();clearInterval(tick);offRef.off('value',offFn);clearTimeout(timer);F[cur]=ed.get();conn.off();tref.off('value',onTask);imRef.off('value',onIm);ref.off('value',onVal);removeEventListener('message',onMsg);document.removeEventListener('visibilitychange',vflush);if(tEng){tEng.dispose();tEng=null}clearTimeout(stimer);
+  const leave=()=>{unwatch();if(py)py.dispose();clearInterval(tick);offRef.off('value',offFn);clearTimeout(timer);F[cur]=ed.get();conn.off();tref.off('value',onTask);imRef.off('value',onIm);ref.off('value',onVal);removeEventListener('message',onMsg);document.removeEventListener('visibilitychange',vflush);clearInterval(hbT);document.removeEventListener('visibilitychange',vbeat);if(tEng){tEng.dispose();tEng=null}clearTimeout(stimer);
     ref.child('on').onDisconnect().cancel();ref.child('help').onDisconnect().cancel();ref.update({...pay(true),on:false,help:null});home()};
   const offRef=db.ref('.info/serverTimeOffset'),offFn=s=>{off=s.val()||0};offRef.on('value',offFn);
   const tick=setInterval(()=>{if(!tk||tk.status!=='active'||!tk.endsAt){tm.style.display='none';expSeen=false;return}
@@ -178,7 +182,7 @@ function student(o,t,fn,ln,cid,cname,ttype,gui){
       if(!expSeen){expSeen=true;if(st!=='submitted'&&st!=='checked'){clearTimeout(timer);refresh();ref.update({...pay(true),st:'submitted',sub:sn(),auto:true})}paint()}return}
     if(expSeen){expSeen=false;paint()}
     tm.textContent='⏱ '+fmtT(r);tm.className='tmr'+(r<=60000?' low':'')},1000);
-  const bye=msg=>{if(gone)return;gone=true;unwatch();if(py)py.dispose();clearInterval(tick);offRef.off('value',offFn);clearTimeout(timer);conn.off();tref.off('value',onTask);imRef.off('value',onIm);ref.off('value',onVal);removeEventListener('message',onMsg);document.removeEventListener('visibilitychange',vflush);if(tEng){tEng.dispose();tEng=null}clearTimeout(stimer);
+  const bye=msg=>{if(gone)return;gone=true;unwatch();if(py)py.dispose();clearInterval(tick);offRef.off('value',offFn);clearTimeout(timer);conn.off();tref.off('value',onTask);imRef.off('value',onIm);ref.off('value',onVal);removeEventListener('message',onMsg);document.removeEventListener('visibilitychange',vflush);clearInterval(hbT);document.removeEventListener('visibilitychange',vbeat);if(tEng){tEng.dispose();tEng=null}clearTimeout(stimer);
     ref.child('on').onDisconnect().cancel();home();setTimeout(()=>alert(msg),50)};
   /* --- контроль виходів зі сторінки (за налаштуваннями завдання) --- */
   const watch=()=>!!(loaded&&tk&&tk.status==='active'&&!isExp()&&(tk.trk||tk.wrn||tk.lck)&&st!=='submitted'&&st!=='checked');
@@ -193,13 +197,16 @@ function student(o,t,fn,ln,cid,cname,ttype,gui){
   const unwatch=()=>{clearInterval(wtick);removeEventListener('blur',check);removeEventListener('focus',check);document.removeEventListener('visibilitychange',check)};
   $app.append(el('header',{},el('b',{},'👤 '+fn+' '+ln),el('span',{class:'mu'},'🏫 '+cname),tm,ctl,status,fsb,hb,cbtn,sb,el('button',{class:'g',onclick:leave},'Вийти')),tbox,(hintBox=el('div',{class:'hints',style:'display:none'})),(rubBox=el('details',{class:'rubd',style:'display:none'})),awb,lb,res,
     el('div',{class:'ws'},el('div',{class:'pane'},fbar,el('div',{class:'tabs'},tpl,rb,...(PY?[el('button',{class:'g',onclick:()=>py.stop()},'⏹ Зупинити'),tb,el('span',{class:'mu'},'Ctrl+Enter — запуск')]:[el('label',{class:'mu'},ac,' автооновлення'),wb])),ed.host),el('div',{class:'pane'},...(PY?[py.el,tres]:[pv,con,wres]))),cw);
-  const DUP='Цю роботу зараз відкрито на іншому пристрої, або доступ закрито. Сеанс завершено.';
+  /* сигнал «я тут»: раз на 30 с і при поверненні на вкладку; якщо сигналу немає понад 2 хв, сеанс вважається завершеним */
+  let hbT=null;const beat=()=>{if(!gone)ref.child('hb').set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{})};
+  const vbeat=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',vbeat);
+  const DUP='Сеанс завершено: цю роботу відкрили в іншому браузері чи на іншому пристрої, або вчитель скинув підключення. Щоб продовжити тут, увійдіть знову (якщо робота відкрита деінде — спершу натисніть там «Вийти»).';
   const start=()=>{ref.once('value').then(async s=>{const v=s.val();let k=null;try{k=(await kref.once('value')).val()}catch(e){kOK=false}
       if(k&&k.files)F=filesOf(k,MAIN);else if(v)F=filesOf(v,MAIN);if(v&&v.ini)ini=true;
       Object.keys(F).forEach(n=>ed.sync(n,F[n]));cur=MAIN;ed.show(cur);drawF();refresh();hkey();
       const u=pay(true);if(v)u.upd=v.upd||u.upd;ref.update(u);loaded=true;paint();
       if(kOK&&v&&v.files)kref.once('value').then(x=>{if(x.val()&&x.val().files)ref.child('files').remove().catch(()=>{})}).catch(()=>{});
-      conn.on('value',c=>{if(c.val()){ref.child('on').onDisconnect().set(false);ref.child('help').onDisconnect().remove();ref.child('on').set(true)}})}).catch(()=>bye(DUP));
+      conn.on('value',c=>{if(c.val()){ref.child('on').onDisconnect().set(false);ref.child('help').onDisconnect().remove();ref.child('on').set(true);beat()}});hbT=setInterval(beat,30000)}).catch(()=>bye(DUP));
     tref.on('value',onTask);imRef.on('value',onIm,()=>{});ref.on('value',onVal,()=>bye(DUP))};
   ref.child('u').set(MYUID).then(start,()=>bye(DUP));paint();drawF();
 }

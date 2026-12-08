@@ -80,7 +80,10 @@ function cabinet(uid,prof){
   let off=0;db.ref('.info/serverTimeOffset').on('value',s=>{off=s.val()||0});const tnow=()=>Date.now()+off;let fired='';
   const T=()=>tasks[sel]||null,cname=k=>(classes[k]&&classes[k].name)||'';
   const locked=()=>Object.values(tasks).some(t=>t.status==='active');
-  const listed=()=>{const t=T();if(!t)return[];return Object.keys(data).filter(i=>data[i].n&&(t.status==='finished'||data[i].on||data[i].st==='submitted'))};
+  /* онлайн: позначка on і свіжий сигнал «я тут» (hb, раз на 30 с). Без сигналу понад 2 хв — «зв'язок втрачено», понад 10 хв — картка ховається */
+  const HB_LIVE=120000,HB_GONE=600000;
+  const isOn=d=>!!(d&&d.on)&&(!d.hb||tnow()-d.hb<HB_LIVE),isLost=d=>!!(d&&d.on&&d.hb)&&tnow()-d.hb>=HB_LIVE,isShown=d=>!!(d&&d.on)&&(!d.hb||tnow()-d.hb<HB_GONE);
+  const listed=()=>{const t=T();if(!t)return[];return Object.keys(data).filter(i=>data[i].n&&(t.status==='finished'||isShown(data[i])||data[i].st==='submitted'))};
   const vis=i=>cur==='all'||data[i].cls===cur;
   const cardsVis={};
   const showGrid=()=>{const t=T();if(creating||!t)return false;const v=cardsVis[sel+'|'+t.status];return v!==undefined?v:t.status==='active'};
@@ -387,7 +390,7 @@ function cabinet(uid,prof){
   side.append(el('div',{class:'sh'},el('b',{class:'lbl'},'Класи'),scol),chips,el('div',{class:'sf'},sAdd,sRos,sDel),grip);setSide();
   const short=n=>{const x=String(n||'').trim();return x.length<=5?x:x.slice(0,4)+'…'};
   const drawChips=()=>{chips.textContent='';vbar.textContent='';const ids=listed();
-    const mk=(k,name,list,total)=>{const on=list.filter(i=>data[i].on).length,p=list.filter(i=>data[i].st==='submitted').length,hh=list.filter(i=>data[i].help).length;
+    const mk=(k,name,list,total)=>{const on=list.filter(i=>isOn(data[i])).length,p=list.filter(i=>data[i].st==='submitted').length,hh=list.filter(i=>data[i].help).length;
       return el('button',{class:'ci'+(cur===k?' on':''),title:name+' — підключено '+on+(total?' з '+total:''),onclick:()=>{cur=k;drawChips();apply();updAbs()}},
         el('span',{class:'cin'},el('span',{class:'ic'},k==='all'?'👥':'🏫'),el('span',{class:'cit'},name),el('span',{class:'cis'},k==='all'?'Усі':short(name))),
         el('span',{class:'cib'},el('span',{class:'cnt',title:'Підключено зараз'+(total?' / усього в списку':'')},on+(total?'/'+total:'')),p?el('span',{class:'cnt s',title:'Здали роботу'},'📥'+p):'',hh?el('span',{class:'cnt h',title:'Просять допомоги'},'✋'+hh):''))};
@@ -461,9 +464,9 @@ function cabinet(uid,prof){
       const p=frame('none'),ed=mkEditor(true),sl=el('span',{class:'mu'}),chat=mkChat(db.ref('works/'+sel+'/'+open),'t'),ft=el('div',{class:'tabs'});
       const fb=el('input',{placeholder:'Відгук до статусу (необов’язково)',value:d.fb||''}),gr=el('input',{placeholder:'Оцінка',style:'max-width:100px',value:d.grade||''});
       const put=o=>wk(open).update(o);
-      const rr=el('button',{class:'g',onclick:()=>{modal._live=true;modal._u=null;detail()}},'▶ Виконати JS'),hb2=el('button',{onclick:()=>put({help:null})},'✔ Допомогу надано'),ub=el('button',{onclick:()=>put({lk:null})},'🔓 Розблокувати'),pvb=el('button',{class:'g',onclick:()=>pasteView(data[open])},'📋 Вставки');modal._hb=hb2;modal._ub=ub;modal._pv=pvb;
+      const rr=el('button',{class:'g',onclick:()=>{modal._live=true;modal._u=null;detail()}},'▶ Виконати JS'),hb2=el('button',{onclick:()=>put({help:null})},'✔ Допомогу надано'),ub=el('button',{onclick:()=>put({lk:null})},'🔓 Розблокувати'),pvb=el('button',{class:'g',onclick:()=>pasteView(data[open])},'📋 Вставки'),rcb=el('button',{class:'g',title:'Зняти прив’язку роботи до браузера учня: він зможе увійти з іншого пристрою, а старий сеанс закриється',onclick:()=>{if(confirm('Скинути підключення учня «'+(data[open]||{}).n+'»?\n\nЯкщо він зараз працює, його сторінка закриється, і йому треба буде увійти знову. Робота й код збережуться.'))put({on:false,u:null,help:null}).catch(e=>alert(e.message||e))}},'🔌 Скинути підключення');modal._hb=hb2;modal._ub=ub;modal._pv=pvb;
       modal._p=p;modal._e=ed;modal._s=sl;modal._c=chat;modal._ft=ft;
-      modal.append(el('div',{},el('header',{},el('b',{},d.n+(cname(d.cls)?' · '+cname(d.cls):'')),sl,hb2,ub,pvb,el('button',{class:'g',title:'Як учень набирав код: відтворення в часі',onclick:e=>openHist(open,e.target)},'⏯ Історія'),el('button',{class:'g',onclick:()=>{open=null;detail()}},'✕ Закрити')),
+      modal.append(el('div',{},el('header',{},el('b',{},d.n+(cname(d.cls)?' · '+cname(d.cls):'')),sl,hb2,ub,pvb,rcb,el('button',{class:'g',title:'Як учень набирав код: відтворення в часі',onclick:e=>openHist(open,e.target)},'⏯ Історія'),el('button',{class:'g',onclick:()=>{open=null;detail()}},'✕ Закрити')),
         el('div',{class:'tp'},el('div',{class:'row'},fb,gr),(modal._hv=el('div',{style:'display:grid;gap:6px'})),mRub(open,d,gr),
           el('div',{class:'row'},el('button',{class:'g',onclick:()=>{put({st:'returned',fb:fb.value,grade:null,auto:null});jdel(open)}},'↩ На доопрацювання'),
             el('button',{onclick:()=>{const r=rlist(T()).length?rCalc(T(),data[open].rs||{}):null;if(r&&r.filled<r.total&&!confirm('Оцінено '+r.filled+' з '+r.total+' критеріїв. Однаково позначити роботу перевіреною?'))return;put({st:'checked',fb:fb.value,grade:gr.value||null,chk:Date.now()});jrec(open,gr.value.trim())}},'✔ Перевірено — повідомити учню'))),
@@ -489,7 +492,7 @@ function cabinet(uid,prof){
     ids.forEach(i=>{const d=data[i];let c=cards[i];
       if(!c){const nm=el('span',{style:'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),hp=el('span',{class:'bd h'},'✋ Допомога'),hx=el('button',{class:'g',title:'Допомогу надано',style:'padding:0 7px',onclick:e=>{e.stopPropagation();wk(i).update({help:null})}},'✔'),ab=el('span',{class:'bd a'}),pb=el('span',{class:'bd p'}),tsb=el('span',{class:'bd t'}),wsb=el('span',{class:'bd t'}),vb=el('span',{class:'bd v'}),hb3=el('span',{class:'bd hn'}),ux=el('button',{class:'g',title:'Розблокувати редактор',style:'padding:0 7px',onclick:e=>{e.stopPropagation();wk(i).update({lk:null})}},'🔓'),bd=el('span',{class:'bd'}),cb=el('span',{class:'bd c'}),tm=el('span',{class:'mu'}),dot=el('span',{class:'dot'}),th=el('div',{class:'th'},(T()&&T().ttype==='py')?el('pre',{class:'thp'}):frame('none'));
         c=cards[i]={e:el('div',{class:'st',onclick:()=>openS(i)},el('h4',{},dot,nm,vb,hp,hx,ux,ab,pb,tsb,wsb,hb3,cb,bd,tm),th),nm,bd,cb,tm,dot,hp,hx,ab,pb,tsb,wsb,vb,hb3,ux,f:th.firstChild}}
-      c.dot.className='dot'+(d.on?' o':'');c.nm.textContent=d.n+(cname(d.cls)?' · '+cname(d.cls):'');c.tm.textContent=ago(d.upd);
+      c.dot.className='dot'+(isOn(d)?' o':isLost(d)?' w':'');c.dot.title=isOn(d)?'На зв’язку':isLost(d)?'Зв’язок втрачено '+ago(d.hb)+' (сторінку згорнуто чи закрито)':'Не підключений';c.nm.textContent=d.n+(cname(d.cls)?' · '+cname(d.cls):'');c.tm.textContent=ago(d.upd);
       const[b,k]=STT(d);c.bd.textContent=b;c.bd.className='bd '+k;c.bd.style.display=b?'':'none';{const u=unreadOf(d,'t');c.cb.textContent=u?'💬'+u:'';c.cb.style.display=u?'':'none'}c.hp.style.display=c.hx.style.display=d.help?'':'none';c.ab.textContent=d.aw?'👁'+d.aw:'';c.ab.style.display=d.aw?'':'none';c.ab.title='Виходів зі сторінки: '+(d.aw||0)+', разом '+fmtDur(d.am);{const t0=T(),vv=t0&&vlist(t0).length?vOf(i):null;c.vb.style.display=vv?'':'none';if(vv){c.vb.textContent='В'+vNum(t0,vv);c.vb.title='Варіант '+vNum(t0,vv)}
         const hm=t0?hlist(t0).filter(h=>!(t0.hr&&t0.hr[h.id])&&(d.hu&&d.hu[h.id]||d.hs&&d.hs[h.id])).length:0,hsf=t0?hlist(t0).filter(h=>d.hs&&d.hs[h.id]&&!(d.hu&&d.hu[h.id])).length:0;
         c.hb3.style.display=hm?'':'none';c.hb3.textContent='💡'+hm;c.hb3.title='Особисті підказки: '+hm+(hsf?' (з них '+hsf+' учень відкрив сам)':'')}
@@ -636,6 +639,7 @@ function cabinet(uid,prof){
     if(vaM.style.display!=='none')openVars();if(hiM.style.display!=='none'&&!hiM.querySelector('details[open]'))openHints()});
   cref.on('value',s=>{classes=s.val()||{};if(cur!=='all'&&!classes[cur])cur='all';render()});
   setInterval(()=>Object.keys(cards).forEach(i=>data[i]&&(cards[i].tm.textContent=ago(data[i].upd))),15000);
+  setInterval(()=>{if(sel)render()},30000);
   setInterval(()=>{const t=T();
     if(t&&panel._tm&&t.endsAt){const r=t.endsAt-tnow();panel._tm.textContent='⏱ '+fmtT(r);panel._tm.className='tmr'+(r<=60000?' low':'')}
     Object.keys(tasks).forEach(id=>{const x=tasks[id];
