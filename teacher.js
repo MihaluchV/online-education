@@ -69,9 +69,12 @@ function cabinet(uid,prof){
   setInterval(()=>{if(!sel||!showGrid())return;Object.keys(cards).forEach(i=>{if(vis(i)&&i!==open)pull(i)})},1500);
   const tsel=el('select',{style:'width:auto;flex:0 0 auto'});[[10,'кожні 10 с'],[30,'кожні 30 с'],[60,'щохвилини'],[0,'лише вручну']].forEach(([v,t])=>tsel.append(el('option',{value:v},t)));tsel.value=tiv;
   tsel.onchange=()=>{tiv=+tsel.value;try{localStorage.setItem('kk_tiv',tiv)}catch(e){}};
+  let showAll=false,allChk=null;try{showAll=!!localStorage.getItem('kk_all')}catch(e){}
   const tctl=el('div',{class:'row tctl',style:'padding:0 16px;align-items:center;gap:8px;flex-wrap:wrap;display:none'},el('span',{class:'mu',style:'flex:0 0 auto'},'🔄 Оновлення мініатюр коду:'),tsel,
     el('button',{class:'g',style:'flex:0 0 auto',onclick:()=>Object.keys(cards).forEach(i=>{CODE[i]={...(CODE[i]||{}),want:true}})},'Оновити зараз'),
-    el('span',{class:'mu',style:'flex:1 1 220px'},'Рідше — менше трафіку бази. Відкритий учень завжди оновлюється наживо.'));
+    el('span',{class:'mu',style:'flex:1 1 220px'},'Рідше — менше трафіку бази. Відкритий учень завжди оновлюється наживо.'),
+    el('label',{class:'chk',style:'flex:0 0 auto;display:flex;gap:6px;align-items:center;cursor:pointer',title:'Показувати також картки учнів, які вже вийшли (зокрема перевірених), щоб переглянути їхні роботи'},
+      (allChk=el('input',{type:'checkbox',onchange:()=>{showAll=allChk.checked;try{localStorage.setItem('kk_all',showAll?'1':'')}catch(e){}render()}})),'👥 Показати всіх, хто працював'));
   let tasks={},classes={},sel=null,creating=false,data={},open=null,cards={},cur='all',prev={},pc={},ph={},pl={},pw={},pp={},phs={},ready=false,quiet=0,wref=null,wfn=null,pkey='';
   const tref=db.ref('tasks/'+uid),cref=db.ref('classes/'+uid),wk=i=>db.ref('works/'+sel+'/'+i),base=location.href.split(/[?#]/)[0];
   const who=[prof.last,prof.first,prof.middle].filter(Boolean).join(' ')||prof.login||'Вчитель';
@@ -83,7 +86,7 @@ function cabinet(uid,prof){
   /* онлайн: позначка on і свіжий сигнал «я тут» (hb, раз на 30 с). Без сигналу понад 2 хв — «зв'язок втрачено», понад 10 хв — картка ховається */
   const HB_LIVE=120000,HB_GONE=600000;
   const isOn=d=>!!(d&&d.on)&&(!d.hb||tnow()-d.hb<HB_LIVE),isLost=d=>!!(d&&d.on&&d.hb)&&tnow()-d.hb>=HB_LIVE,isShown=d=>!!(d&&d.on)&&(!d.hb||tnow()-d.hb<HB_GONE);
-  const listed=()=>{const t=T();if(!t)return[];return Object.keys(data).filter(i=>data[i].n&&(t.status==='finished'||isShown(data[i])||data[i].st==='submitted'))};
+  const listed=()=>{const t=T();if(!t)return[];return Object.keys(data).filter(i=>data[i].n&&(showAll||t.status==='finished'||isShown(data[i])||data[i].st==='submitted'))};
   const vis=i=>cur==='all'||data[i].cls===cur;
   const cardsVis={};
   const showGrid=()=>{const t=T();if(creating||!t)return false;const v=cardsVis[sel+'|'+t.status];return v!==undefined?v:t.status==='active'};
@@ -367,7 +370,7 @@ function cabinet(uid,prof){
           if(ready&&t.wrn&&(d.aw||0)>=th&&!pw[i]&&open!==i)toast(i,d,'👁 '+d.n+': '+d.aw+' виходів зі сторінки');if((d.aw||0)>=th)pw[i]=true;
           if(ready&&(d.pc||0)>(pp[i]||0)&&open!==i){const z=Object.values(d.pl||{}).sort((a,b)=>(b.at||0)-(a.at||0))[0];toast(i,d,(z&&z.b?'⛔ ':'📋 ')+d.n+': '+(z&&z.b?'спроба вставки':'вставка')+' коду'+(z?' ('+z.n+' симв.)':''))}pp[i]=d.pc||0;
           {const n=Object.keys(d.hs||{}).length;if(ready&&n>(phs[i]||0)&&open!==i)toast(i,d,'💡 '+d.n+' відкрив(ла) підказку');phs[i]=n}});
-        Object.keys(data).forEach(i=>prev[i]=data[i].st);ready=true;render()};const wr=wref;db.ref('owners/'+k).once('value').then(s=>s.exists()||db.ref('owners/'+k).set(uid)).catch(()=>{}).then(()=>{if(wref===wr)wr.on('value',wfn)})}
+        Object.keys(data).forEach(i=>prev[i]=data[i].st);ready=true;render();if(jpend){const i=jpend;jpend=null;jGo(i)}};const wr=wref;db.ref('owners/'+k).once('value').then(s=>s.exists()||db.ref('owners/'+k).set(uid)).catch(()=>{}).then(()=>{if(wref===wr)wr.on('value',wfn)})}
     drawAll()};
   const drawAll=()=>{drawBar();drawPanel();render()};
   /* --- класи --- */
@@ -457,7 +460,7 @@ function cabinet(uid,prof){
         await db.ref('works/'+s0+'/'+i+'/'+(web?'ws':'ts')).set({p,n:NN,at:Date.now(),t:true}).catch(()=>{})}}
     finally{if(eng)eng.dispose();bRun=false;lab()}
     if(fatal)alert('Не вдалося запустити Python: '+fatal);else if(sel===s0)alert('Перевірку завершено: '+k+' робіт; '+(web?'усі вимоги виконали ':'усі тести пройшли ')+okAll+'.')};
-  const detail=()=>{const d=data[open];if(!d){mOff();if(modal._pyc){modal._pyc.dispose();modal._pyc=null}modal.style.display='none';modal.dataset.id='';return}
+  const detail=()=>{const d=data[open];if(!d){if(jback){jback=false;setTimeout(openJ,0)}mOff();if(modal._pyc){modal._pyc.dispose();modal._pyc=null}modal.style.display='none';modal.dataset.id='';return}
     modal.style.display='flex';
     const drawFt=()=>{const ft=modal._ft;ft.textContent='';Object.keys(modal._F).sort(ordF).forEach(n=>ft.append(el('button',{class:n===modal._fc?'on':'g',onclick:()=>{modal._fc=n;modal._e.show(n);drawFt()}},n)))};
     if(modal.dataset.id!==open){if(modal._pyc){modal._pyc.dispose();modal._pyc=null}const isPy=(T()||{}).ttype==='py';modal._isPy=isPy;modal.dataset.id=open;modal.textContent='';modal._rr=null;modal._rrk=null;modal._hv=null;modal._hvk=null;modal._live=false;modal._fc=isPy?'main.py':'index.html';modal._F={};
@@ -499,12 +502,12 @@ function cabinet(uid,prof){
       {const z=d.ws;c.wsb.style.display=z?'':'none';if(z){c.wsb.textContent='☑'+z.p+'/'+z.n+(z.t?'✔':'');c.wsb.className='bd t'+(z.p<z.n?' f':'');c.wsb.title='Вимоги: виконано '+z.p+' з '+z.n+(z.t?', перевірено вчителем':', перевірив учень')}}{const z=d.ts;c.tsb.style.display=z?'':'none';if(z){c.tsb.textContent='🧪'+z.p+'/'+z.n+(z.t?'✔':'');c.tsb.className='bd t'+(z.p<z.n?' f':'');c.tsb.title='Тести: пройдено '+z.p+' з '+z.n+(z.t?', перевірено вчителем':', перевірив учень')+' о '+new Date(z.at||0).toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit'})}}c.pb.textContent=d.pc?'📋'+d.pc:'';c.pb.style.display=d.pc?'':'none';c.pb.title='Вставок коду з інших джерел: '+(d.pc||0)+', разом '+(d.pz||0)+' симв.';c.ux.style.display=d.lk?'':'none';c.e.className='st'+(d.st==='submitted'?' sub':'')+(d.help?' hlp':'')+(d.lk?' lk':'');
       {const ck=((CODE[i]&&CODE[i].v)||0)+'|'+(d.files?d.upd:'')+'|'+(d.out||'');if(c.k!==ck){c.k=ck;if(c.f.tagName==='PRE')c.f.textContent=d.out?'▶ '+String(d.out).slice(-420):(codeOf(i,'main.py')['main.py']||'').slice(0,420);else c.f.srcdoc=bundle(codeOf(i,'index.html')).html}}
       grid.append(c.e)});
-    drawChips();apply();updAbs();updDc();if(open&&!all.includes(open))open=null;detail()};
+    drawChips();apply();updAbs();updDc();if(open&&!data[open])open=null;detail()};
   const exp=async()=>{const t=T();if(!t)return;let cd={};try{cd=(await db.ref('code/'+sel).once('value')).val()||{}}catch(e){}
     const sts={};Object.keys(data).forEach(i=>{sts[i]={...data[i]};if(cd[i]&&cd[i].files)sts[i].files=cd[i].files});
     const b=new Blob([JSON.stringify({task:t,classes,students:sts},null,1)],{type:'application/json'});el('a',{href:URL.createObjectURL(b),download:'роботи_'+(t.code||'завдання')+'.json'}).click()};
   /* --- журнал оцінок: окреме сховище journal/{вчитель}/{клас}/{тема}/{учень}; не залежить від видалення робіт --- */
-  let jref=null,jfn=null,jdata={},jcls=null,jview='topics',jerr=false;
+  let jpend=null,jback=false,jref=null,jfn=null,jdata={},jcls=null,jview='topics',jerr=false;
   const jm=el('div',{class:'modal',style:'display:none'}),jch=el('div',{class:'chips'}),jb=el('div',{class:'jw'});
   const fmt=ts=>ts?new Date(ts).toLocaleDateString('uk',{day:'2-digit',month:'2-digit',year:'numeric'}):'—';
   const nameCmp=(a,b)=>(a.ln||'').localeCompare(b.ln||'','uk')||(a.fn||'').localeCompare(b.fn||'','uk');
@@ -514,11 +517,17 @@ function cabinet(uid,prof){
     db.ref('journal/'+uid+'/'+cid+'/'+sel+'/'+sid).set({fn:w.fn||p[0]||'',ln:w.ln||p.slice(1).join(' '),g:grade||'',d:w.sub||(t&&t.started)||w.upd||Date.now(),chk:Date.now(),tt:t?t.title:'',td:t?(t.started||t.created||0):0,cn:w.cn||cname(w.cls)||''})
       .catch(()=>alert('Оцінку не записано в журнал. Додайте в правила Firebase розділ journal (див. інструкцію).'))};
   const jdel=sid=>{const w=data[sid];if(w)db.ref('journal/'+uid+'/'+(w.cls||'none')+'/'+sel+'/'+sid).remove().catch(()=>{})};
+  const jGo=s=>{if(data[s]){jback=true;closeJ();openS(s)}else{alert('Роботу цього учня не знайдено: її видалено або перенесено в архів.\nПереглянути її можна через «🗄 Архів» → «📂 Переглянути файл архіву».')}};
+  const jOpen=e=>{if(!tasks[e.t]){alert('Завдання «'+(e.tt||'')+'» вже видалено або перенесено в архів.\nРоботу можна переглянути через «🗄 Архів» → «📂 Переглянути файл архіву».');return}
+    if(e.t===sel&&ready){jGo(e.s);return}
+    if(locked()&&!(tasks[e.t].status==='active')){alert('Зараз триває активне завдання, тому перемкнутися на інше не можна.\nЗавершіть поточне завдання або відкрийте роботу після уроку.');return}
+    jpend=e.s;select(e.t)};
+  const jrow=(e,kids)=>el('tr',{class:'jl',title:'Відкрити роботу учня',onclick:()=>jOpen(e)},kids);
   const drawJ=()=>{jch.textContent='';jb.textContent='';
     if(jerr){jb.append(el('div',{class:'banner rt'},'Немає доступу до журналу. У Firebase → Realtime Database → Rules додайте розділ journal (див. інструкцію) й оновіть сторінку.'));return}
     const cids=Object.keys(jdata).sort((a,b)=>jName(a).localeCompare(jName(b),'uk',{numeric:true}));
     if(!cids.length){jb.append(el('div',{class:'mu',style:'padding:16px'},'Журнал порожній. Оцінки з’являються тут, коли ви натискаєте «✔ Перевірено».'));return}
-    if(!jcls||!jdata[jcls])jcls=cids[0];
+    if(!jcls||!jdata[jcls])jcls=cids[0];jb.append(el('div',{class:'mu',style:'padding:0 0 8px'},'💡 Клацніть рядок (або оцінку в таблиці), щоб відкрити роботу учня.'));
     cids.forEach(c=>jch.append(el('button',{class:c===jcls?'on':'g',onclick:()=>{jcls=c;drawJ()}},'🏫 '+jName(c))));
     jch.append(el('span',{style:'flex:1'}),el('button',{class:jview==='topics'?'on':'g',onclick:()=>{jview='topics';drawJ()}},'По темах'),el('button',{class:jview==='matrix'?'on':'g',onclick:()=>{jview='matrix';drawJ()}},'Таблиця'));
     const E=jEntries(jcls),topics={},cell={},S={};
@@ -526,11 +535,11 @@ function cabinet(uid,prof){
     const TL=Object.values(topics).sort((a,b)=>a.td-b.td),th=h=>el('th',{},h);
     if(jview==='topics')TL.forEach(tp=>jb.append(el('h3',{class:'jh'},'📝 '+tp.title,el('span',{class:'mu'},'  ·  '+fmt(tp.td))),
       el('div',{class:'jx'},el('table',{class:'jt'},el('thead',{},el('tr',{},['Дата здачі','Прізвище','Ім’я','Оцінка'].map(th))),
-        el('tbody',{},tp.rows.sort(nameCmp).map(e=>el('tr',{},el('td',{},fmt(e.d)),el('td',{},e.ln),el('td',{},e.fn),el('td',{class:'jg'},e.g||'✓'))))))));
+        el('tbody',{},tp.rows.sort(nameCmp).map(e=>jrow(e,[el('td',{},fmt(e.d)),el('td',{},el('span',{class:'jn'},e.ln)),el('td',{},e.fn),el('td',{class:'jg'},e.g||'✓')])))))));
     else{const SL=Object.values(S).sort(nameCmp);
       jb.append(el('div',{class:'jx'},el('table',{class:'jt'},el('thead',{},el('tr',{},th('Прізвище та ім’я'),TL.map(tp=>el('th',{},tp.title,el('div',{class:'mu'},fmt(tp.td)))),th('Сер.'))),
         el('tbody',{},SL.map(s=>{const nums=[];const tds=TL.map(tp=>{const e=cell[tp.t+'|'+s.s];if(e){const x=parseFloat(String(e.g).replace(',','.'));if(!isNaN(x))nums.push(x)}
-          return el('td',{class:'jg'},e?[e.g||'✓',el('div',{class:'mu'},fmt(e.d))]:'')});
+          return e?el('td',{class:'jg jl',title:'Відкрити роботу: '+tp.title,onclick:()=>jOpen(e)},e.g||'✓',el('div',{class:'mu'},fmt(e.d))):el('td',{class:'jg'},'')});
           return el('tr',{},el('td',{},(s.ln||'')+' '+(s.fn||'')),tds,el('td',{class:'jg'},nums.length?(nums.reduce((a,b)=>a+b,0)/nums.length).toFixed(1):''))})))))}};
   const csv=()=>{const rows=[['Клас','Тема','Дата теми','Дата здачі','Прізвище','Ім’я','Оцінка']];
     Object.keys(jdata).sort((a,b)=>jName(a).localeCompare(jName(b),'uk',{numeric:true})).forEach(c=>jEntries(c).sort((a,b)=>(a.td||0)-(b.td||0)||nameCmp(a,b)).forEach(e=>rows.push([jName(c),e.tt,fmt(e.td),fmt(e.d),e.ln,e.fn,e.g||''])));

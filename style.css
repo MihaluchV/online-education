@@ -202,3 +202,5 @@ input.ttl{font-size:19px;font-weight:600;padding:10px 12px}
 @container (max-width:420px){.tpl .row>*{flex:1 1 100%}.imed{align-items:flex-start}}
 .tpl .mu,.agrp,.stc{overflow-wrap:anywhere}
 .dot.w{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.25)}
+
+.jt .jl{cursor:pointer;transition:background .15s}.jt tr.jl:hover td,.jt td.jl:hover{background:color-mix(in srgb,var(--ac,#4f7cff) 10%,transparent)}.jt .jn{color:var(--ac,#4f7cff);text-decoration:underline dotted}
